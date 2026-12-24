@@ -1,0 +1,32 @@
+# Set up a project (once)
+
+Claude: do this when `.claude/workflow.config.md` still has the line `Status: not filled in`. `setup.sh` has already copied the files. Your job is to make them true for this project. First read, and work out steps 1, 2, 4 and 5 without writing anything. Show the owner all of it in one proposal, and wait for one OK. Then write it, and prove it (step 3). Claude Code itself also asks before it writes inside `.claude/`; the owner says yes there.
+
+1. **Check the basics.** `claude --version` is 2.1.354 or later. The two models in `models.conf` need it, and older versions also skip some role-file settings without an error. Write every command for bash, on Windows for Git Bash: the workflow's agents have only the Bash tool. Use the Bash tool for these commands yourself too, or they won't match the allow rules.
+2. **Find the commands.** Read the build and CI files: `package.json` scripts, `composer.json`, `pyproject.toml`, `Makefile`, Gradle or Maven files, `.github/workflows/`. Fill in `.claude/workflow.config.md`: the repos, the commands, the quick check, the gate, the slow checks, *Look*, the risk files and `RISK_CHECK`, the environment checks and the paths. Ask the owner only for what you can't find. Write "none" where the project has no such step, and tell the owner what's missing; a project with no tests needs its first ones before this workflow is worth much.
+3. **Prove the config.** First find out which database and which services the tests use. If the tests don't have a database of their own, stop and ask. Then run every environment check and every command once, `RISK_CHECK` too, but not the slow checks, and correct what doesn't work. A command nobody ran is a guess. The quick check should finish in about 4 minutes, and each gate command within 10: split a longer suite into parts.
+4. **Settings.** If `.claude/settings.json` isn't listed in `.claude/workflow/installed.txt`, the project had its own. Then offer the owner these lines to merge; `.claude/workflow/settings.example.json` has them all:
+   - `"subagentPromptCacheTtl": "1h"`;
+   - `ask` rules for pushing, merging, deleting a branch and pull requests, for Bash and PowerShell. They make Claude Code itself stop for the owner's yes, in auto mode too. Without them, "nothing is pushed without your yes" is only an instruction. They cover the usual ways to write these commands, not every one;
+   - `deny` rules for reading env files and secrets. Add this project's own names, if it has others. Take out what the code or the tests must read: `**/secrets/**` also covers a source folder with that name.
+
+   Then propose `allow` rules for the config's commands, so agents don't stop at a prompt for each one. Never allow `git push`, and never allow a whole tool such as `Bash(*)`.
+   - A command that needs more than 10 minutes: add `"env": { "BASH_MAX_TIMEOUT_MS": "1800000" }` (30 minutes).
+   - With an API key or a cloud provider, also set `"promptCacheTtl": "1h"`. On a subscription, the lead already gets 1 hour.
+   - Two environment variables override the 1-hour cache: `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL`, and `FORCE_PROMPT_CACHING_5M`, which outranks both. Neither should force 5 minutes.
+5. **The rules.** Claude Code gives `.claude/rules/lean-agent-workflow.md` to every session here, beside `CLAUDE.md` or `AGENTS.md`. Read it. Propose a correction for a line that doesn't fit this project, and point the owner to anything in their own `CLAUDE.md` or `AGENTS.md` that contradicts it.
+6. **Starting Claude Code.** Tell the owner how to start it for long runs: awake, with their strongest model at high effort (`--model <STRONG in models.conf> --effort high`; without it, new models start at medium), and in `acceptEdits` mode. There, file edits in the project don't ask, and neither do simple file commands inside it (`rm`, `mv`, `cp`, `sed`); add an `ask` rule `Bash(rm *)` if the owner wants a question before each delete. Other commands follow the rules above. For a run nobody watches, `--permission-mode auto` lets a second model decide on what the allow list doesn't cover.
+   - macOS: `caffeinate -dimsu claude --permission-mode acceptEdits`. Keep the lid open.
+   - Linux with systemd: `systemd-inhibit --what=idle:sleep --why="Claude Code run" claude --permission-mode acceptEdits`
+   - Windows: turn on PowerToys Awake, or set sleep to "Never" for the length of the run. Then `claude --permission-mode acceptEdits`
+   - Run long tasks in a terminal, not in the VS Code chat panel. VS Code's own terminal is fine.
+7. **Read `lessons.md` once**, and offer the owner what fits this project.
+8. **Commit and restart.** Take the line `Status: not filled in` out of the config. Offer to commit the new files, and to bring that commit to the main branch before the first task: on a branch without them, the workflow is gone. If this session started before `setup.sh` ran, tell the owner to start a new one, so that Claude Code finds the agents.
+
+**Several repos in one folder.** Make the folder that holds them a small repo of its own: `git init`, with the names of the repos' folders in its `.gitignore`. Set the workflow up there, and always start Claude Code there. Then:
+- List the repos in the config in a fixed order, and name the folder in every command: `(cd api && npm test)`, `git -C api diff …`.
+- Use `git -C <repo>` for every git command, `status` and `log` too: the outer repo ignores the others, so a plain `git status` there shows none of their changes. Add allow rules for each repo, for example `Bash(git -C api add *)` and `Bash(git -C api commit *)`. In the `ask` rules, write each `git -C * …` line once per repo instead (`Bash(git -C api push *)`): with the `*`, a commit message with the word "push" or "merge" in it also stops for a yes.
+- A feature gets a branch with the same name in each repo it changes, and commits in each of them. The outer repo holds only the workflow's files and the decision log, which you commit there.
+- A repo that has an `AGENTS.md` and no `CLAUDE.md`: Claude Code doesn't read that file while the outer folder has a `CLAUDE.md`. If it has one, add the line `@api/AGENTS.md` to it.
+
+**The write guard** (`setup.sh --guard`) stops the reviewer and the verifier from writing outside `work/` with the Write and Edit tools. It doesn't cover shell commands, and it works only once the owner has trusted this folder in Claude Code.

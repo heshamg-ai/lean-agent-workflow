@@ -1,0 +1,15 @@
+{
+  "n": 3,
+  "dir": "lanes/3",
+  "repos": ["api", "web"],
+  "base": "<api commit>,<web commit>",
+  "packages": [
+    { "id": "export-a", "tier": "M", "brief": "work/export/export-a/brief.md" }
+  ],
+  "handoffCalls": 100,
+  "resume": null,
+  "unblock": [],
+  "moreSessions": {},
+  "carry": { "backlog": [], "toConfirm": [] },
+  "abArm": null
+}

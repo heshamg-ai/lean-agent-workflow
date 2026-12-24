@@ -1,0 +1,6 @@
+#!/bin/bash
+# wf: put this file on your PATH as `wf`, and run it from the workspace root (the folder with wf/, work/ and the repos).
+# `wf <name> …` runs wf/<name> … : `wf doctor` runs wf/doctor, and `wf lane sync 3` runs wf/lane sync 3.
+[ -n "$1" ] && [ -f "wf/$1" ] || { echo "wf: no wf/$1 here; run wf from the workspace root" >&2; exit 2; }
+cmd=$1; shift
+exec bash "wf/$cmd" "$@"

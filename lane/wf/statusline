@@ -1,0 +1,10 @@
+#!/bin/bash
+# Status line: show plan usage, and save it for wf doctor (Pro and Max plans only).
+input=$(cat)
+five=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
+week=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')
+if [ -n "$week" ]; then
+  echo "$input" | jq -c '{five_hour: .rate_limits.five_hour, seven_day: .rate_limits.seven_day, at: now}' \
+    > "$HOME/.claude/wf-usage.json"
+fi
+echo "5h ${five:-?}% · week ${week:-?}%"

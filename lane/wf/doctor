@@ -1,0 +1,74 @@
+#!/bin/bash
+# wf doctor: preflight before every lane launch, run from the workspace root.
+# Prints WARN and NOTE lines, and stops with exit 1 at the first STOP. Works with macOS bash 3.2.
+. wf/config.sh                                     # CLAUDE_MIN_VERSION, WEEKLY_STOP, ENV_CHECKS
+stop() { echo "STOP $*"; exit 1; }
+command -v jq >/dev/null || stop "jq is missing: install it (brew install jq, sudo apt install jq, or winget install jqlang.jq)"
+ver_ge() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, ".")
+  for (i = 1; i <= 3; i++) { if (x[i] + 0 > y[i] + 0) exit 0; if (x[i] + 0 < y[i] + 0) exit 1 } exit 0 }'; }
+
+# 1. The standalone CLI at the verified version or later, the lane script and the role files.
+v=$(claude --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+[ -n "$v" ] || stop "claude isn't on this shell's PATH: install the standalone CLI"
+ver_ge "$v" "$CLAUDE_MIN_VERSION" || stop "claude $v is older than $CLAUDE_MIN_VERSION: run claude update"
+[ -f .claude/workflows/lane.js ] || stop "no .claude/workflows/lane.js here: run wf doctor from the workspace root"
+for r in developer reviewer verifier fixer runner; do
+  [ -f ".claude/agents/lean-$r.md" ] || stop "no .claude/agents/lean-$r.md"
+done
+
+for s in gate state status lane resume; do
+  [ -f "wf/$s" ] || stop "no wf/$s: you write it yourself (.claude/workflow/lane-mode.md, section 4)"
+done
+command -v wf >/dev/null || stop "wf isn't on your PATH: copy wf/wf-command there as wf, and make it executable"
+
+# 2. Settings. The most specific file wins: local, then project, then user.
+FILES=(.claude/settings.local.json .claude/settings.json "$HOME/.claude/settings.json")
+first() {    # value and file of the first settings file that sets the jq path $1
+  for f in "${FILES[@]}"; do
+    if [ -f "$f" ] && jq -e "$1 != null" "$f" >/dev/null 2>&1; then printf '%s\t%s\n' "$(jq -r "$1" "$f")" "$f"; return; fi
+  done
+}
+for f in "${FILES[@]}"; do
+  [ -f "$f" ] && jq -e '.disableWorkflows == true' "$f" >/dev/null && stop "$f sets disableWorkflows"
+done
+[ "$CLAUDE_CODE_DISABLE_WORKFLOWS" = 1 ] && stop "CLAUDE_CODE_DISABLE_WORKFLOWS is set in this shell"
+IFS=$'\t' read -r val src <<< "$(first .enableWorkflows)"
+[ "$val" = true ] || stop "enableWorkflows is ${val:-not set}${src:+ in $src}: set it to true in ~/.claude/settings.json (the Pro plan needs it; elsewhere it just keeps workflows on)"
+IFS=$'\t' read -r val src <<< "$(first .subagentPromptCacheTtl)"
+[ "$val" = 1h ] || stop "subagentPromptCacheTtl is ${val:-not set}${src:+ in $src}: set it to \"1h\" in .claude/settings.json"
+[ "$(jq -r '.autoContinueAtUsageLimit' "$HOME/.claude/settings.json" 2>/dev/null)" = false ] &&
+  stop "~/.claude/settings.json turns autoContinueAtUsageLimit off"
+for f in .claude/settings.local.json .claude/settings.json; do
+  [ -f "$f" ] && jq -e 'has("autoContinueAtUsageLimit")' "$f" >/dev/null && stop "$f sets autoContinueAtUsageLimit: it belongs only in ~/.claude/settings.json"
+done
+t="$BASH_MAX_TIMEOUT_MS"
+[ -z "$t" ] && IFS=$'\t' read -r t src <<< "$(first .env.BASH_MAX_TIMEOUT_MS)"
+[ -n "$t" ] || echo "WARN BASH_MAX_TIMEOUT_MS isn't set: a gate longer than 10 minutes moves to the background"
+jq -e '.statusLine.command | test("wf/statusline")' "$HOME/.claude/settings.json" >/dev/null 2>&1 ||
+  echo "WARN the status line isn't wf/statusline, so the weekly check has no data"
+
+# 3. Variables that override those settings, in this shell or in a settings file's env block.
+for k in FORCE_PROMPT_CACHING_5M CLAUDE_CODE_SUBAGENT_MODEL_FORCE CLAUDE_CODE_EFFORT_LEVEL; do
+  [ -n "${!k}" ] && stop "$k is set in this shell"
+  IFS=$'\t' read -r val src <<< "$(first ".env.$k")"
+  [ -n "$val" ] && stop "$k is set in $src"
+done
+t="$CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL"
+[ -z "$t" ] && IFS=$'\t' read -r t src <<< "$(first .env.CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL)"
+case "$t" in ""|1h) ;; *) stop "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL=$t overrides the 1-hour agent cache";; esac
+
+# 4. Weekly usage, saved by wf/statusline (Pro and Max plans; it covers the whole account).
+u="$HOME/.claude/wf-usage.json"
+if [ ! -f "$u" ] || ! jq -e '.seven_day.used_percentage and .at' "$u" >/dev/null 2>&1 ||
+   [ $(( $(date +%s) - $(jq -r '.at | floor' "$u") )) -gt 1800 ]; then
+  echo "WARN usage unknown: send one message in a Claude Code session, then rerun"
+elif [ "$(jq -r '.seven_day.used_percentage | floor' "$u")" -ge "${WEEKLY_STOP:-80}" ]; then
+  stop "weekly usage at ${WEEKLY_STOP:-80}% or more: a weekly reset won't pause a run"
+fi
+
+# 5. The project's environment (ENV_CHECKS in wf/config.sh) and disk space.
+for c in "${ENV_CHECKS[@]}"; do bash -c "$c" >/dev/null 2>&1 || stop "environment check failed: $c"; done
+[ "$(df -Pk . | awk 'NR==2 {print $4}')" -ge 10485760 ] || echo "WARN less than 10 GB free on this disk"
+
+echo "NOTE start the lane session after the last role-file change (new agent types load at session start)"
+echo "OK"

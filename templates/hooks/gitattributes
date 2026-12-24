@@ -1,0 +1,2 @@
+# It runs in bash, so it keeps Unix line ends on Windows too.
+only-work-dir.sh text eol=lf

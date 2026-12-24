@@ -1,0 +1,11 @@
+# These run in bash, so they keep Unix line ends on Windows too.
+config.sh text eol=lf
+doctor text eol=lf
+statusline text eol=lf
+wf-command text eol=lf
+risk-check.sh text eol=lf
+gate text eol=lf
+state text eol=lf
+status text eol=lf
+lane text eol=lf
+resume text eol=lf

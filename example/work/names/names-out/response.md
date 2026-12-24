@@ -1,0 +1,3 @@
+names-OUT-01 | fixed 0db2cbe | the confirmed half: tests test/cli.test.js "rejects a name of only a zero-width space", "rejects a name of only blank and invisible characters", "rejects --names with only a zero-width space" (all 3 fail without the fix); "prints shares for a name with a joiner inside" guards joiners. The look-alike half was ruled not a defect: no NFC. The decision line and the README rule are in the same commit
+names-OUT-02 | fixed e047ccf | docs only, no test: the review's grep on docs/decisions.md now finds both rules, marked *provisional*
+names-OUT-03 | declined | preference: the usage text in the message already shows the accepted form, and --names= was declined before (names-a-R1-03, accepted in R2)
