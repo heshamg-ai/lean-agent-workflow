@@ -53,11 +53,18 @@ test('a clean package: build, gate, one review, sync, note', async () => {
   assert.equal(order, 'developer gate reviewer sync note note')
 })
 
-test('a defect is fixed, gated and reviewed again, with the fix delta', async () => {
+test('a defect is fixed and gated, then the verifier checks the fix delta', async () => {
   const { result, order, of } = await run({ on: { reviewer: finds([HIGH]) } })
   assert.equal(result.status, 'done')
-  assert.equal(order, 'developer gate reviewer fixer gate reviewer sync note note')
-  assert.match(of('reviewer')[1].prompt, /Fix delta: c1\.\.c2/)
+  assert.equal(order, 'developer gate reviewer fixer gate verifier sync note note')
+  assert.match(of('verifier')[0].prompt, /Fix delta: c1\.\.c2/)
+})
+
+test('round 2 is a full review again for tier L, and after six or more defects in round 1; five in an M are not enough', async () => {
+  const some = n => Array.from({ length: n }, (_, i) => finding(`a-R1-${i}`, 'medium'))
+  assert.equal((await run({ on: { reviewer: finds(some(6)) } })).order, 'developer gate reviewer fixer gate reviewer sync note note')
+  assert.equal((await run({ on: { reviewer: finds(some(5)) } })).order, 'developer gate reviewer fixer gate verifier sync note note')
+  assert.equal((await run({ args: { packages: [pkg('a', 'L')] }, on: { reviewer: finds(some(1)) } })).order, 'developer gate reviewer fixer gate reviewer sync note note')
 })
 
 test('the models are the ones in models.conf; "inherit" passes none', async () => {
@@ -140,7 +147,7 @@ test('a low goes to the next package with its response, and is confirmed there',
 
 test('a new finding outside the fix delta goes to the next package\'s developer', async () => {
   const out = finding('a-R2-01', 'medium', { delta: 'out' })
-  const { result, of } = await run({ args: { packages: [pkg('a'), pkg('b')] }, on: { reviewer: finds([HIGH], [out]) } })
+  const { result, of } = await run({ args: { packages: [pkg('a'), pkg('b')] }, on: { reviewer: finds([HIGH]), verifier: () => ({ reviewFile: 'R2.md', firstLine: '', findings: [out] }) } })
   assert.equal(result.status, 'done')
   assert.match(of('developer')[1].prompt, /Carry-in to fix first: a-R2-01 \(R2\.md\)/)
 })

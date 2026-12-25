@@ -2,11 +2,11 @@
 
 Read this only when the owner asks for lane mode.
 
-> **Status: experimental.** The lane script passes its tests with stand-in agents, but it has never done a live run. Five of its helper scripts are described here and not written yet (the last row of the table in section 4). Session mode, in `workflow.md`, is the one we use.
+> **Status: experimental.** The lane script passes its tests with stand-in agents, but it has never done a live run. Five of its helper scripts are described here and not written yet (the last row of the table in section 4). Session mode, in `SKILL.md`, is the one we use.
 
 `bash setup.sh <workspace root> --lane` copies the files that exist: `.claude/workflows/lane.js` and the `wf/` folder.
 
-In session mode (`workflow.md`), the lead session calls every agent itself. In lane mode, a saved Claude Code workflow script runs steps 2 to 6 of that loop for a list of packages, called a **lane**, while nobody watches. The lead only writes the briefs.
+In session mode (`SKILL.md`), the lead session calls every agent itself. In lane mode, a saved Claude Code workflow script runs steps 2 to 6 of that loop for a list of packages, called a **lane**, while nobody watches. The lead only writes the briefs. Two things differ: when a review has only lows, a fixer fixes them at once and the next round 1 confirms them; and a developer hands off after `handoffCalls` tool calls, 100 unless you change it.
 
 - **What it adds:** the lead's context stays small, because agent results stay in script variables. A run pauses at a usage limit and continues by itself, and a stopped run can be relaunched without redoing finished agents.
 - **What it costs:** setup (section 4: some scripts are here, and you write the rest), and strict rules for the session that runs the lane.
@@ -21,12 +21,12 @@ In session mode (`workflow.md`), the lead session calls every agent itself. In l
 - **Before your first lane:** use session mode for a few packages first. Then write the five scripts in section 4, run `wf doctor`, and run one small lane (an S package) while you watch it.
 - bash and `jq` (macOS's bash 3.2 works). On Windows, run the `wf` scripts in Git Bash, or use WSL for everything.
 - `BASH_MAX_TIMEOUT_MS` above your longest `wf gate --full` run, in the `env` block of `.claude/settings.json` (for example `"3600000"` for an hour). The runner runs each `wf gate` in one Bash call. Since 2.1.318, a command of an agent in the background can move to the background after 3 minutes; the runner then waits for its end.
-- Allow rules for everything the agents run (the gate's commands, `git add`, `git commit`, `wf`), so an unattended run doesn't wait on a prompt. In auto mode, Claude Code leaves out broad allow rules for run commands such as `npm run *`, and its second model decides on those.
+- Allow rules for everything the agents run (the gate's commands, `git add`, `git commit`, `wf gate`, `wf state`, `wf lane note`, `wf lane sync`), so an unattended run doesn't wait on a prompt. Never allow `wf *`, and add `ask` rules for `Bash(wf lane merge *)` and `Bash(wf lane push *)`: the rules for `git merge` and `git push` don't see inside a script. In auto mode, Claude Code leaves out broad allow rules for run commands such as `npm run *`, and its second model decides on those.
 - At most 2 lanes at a time per account: they share its usage limits.
 
 ## 2. How a lane runs
 
-1. A lead session writes the plan and the briefs (`workflow.md`, step 1, without the branch rule: each lane gets its own branch), and the owner OKs them.
+1. A lead session writes the plan and the briefs (`SKILL.md`, step 1, without the branch rule: each lane gets its own branch), and the owner OKs them.
 2. In a terminal at the workspace root:
    - once per lane: `wf lane setup <n>`, which creates the lane's branch and worktree;
    - before every launch: `wf doctor`;
@@ -46,12 +46,12 @@ In session mode (`workflow.md`), the lead session calls every agent itself. In l
    | `blocked` | Fix the environment. Then `wf lane unblock <n> <pkg> <step> <round>`. |
    | `gate red` | Fix the code in the lane's worktree (for example with a fixer in a lead session). Then `wf lane unblock` at the gate step. |
    | `sync conflicts` | Resolve the merge in the lane's worktree and commit it. Then `wf lane unblock` at the sync step. |
-   | `stalled` or `not built` | The owner decides, as in `workflow.md`: split the package, allow more sessions (`wf lane args <n> --more-sessions <pkg> <k>`), or rule on the findings in the brief's Owner decisions. Then `wf resume <n> <pkg>`. |
+   | `stalled` or `not built` | The owner decides, as in `SKILL.md`: split the package, allow more sessions (`wf lane args <n> --more-sessions <pkg> <k>`), or rule on the findings in the brief's Owner decisions. Then `wf resume <n> <pkg>`. |
 
    Type the request the command prints into the same lane session. The **relaunch request** is:
    `Relaunch lane <n>: resume its last lane workflow run (resumeFromRunId) with the same script. Read work/lane-<n>/args.json again and pass its JSON object as args.`
    If the lane session was closed, start the same command line with `--resume` added, and pick the lane session. A new session can't replay the run, and a resumed session needs the flags again.
-7. When the lane is done, a lead session does points 2 and 3 of step 7 in `workflow.md` on the lane's branch: the outside review and the look at the real thing. The lane has already cleared the backlog. Then `wf lane merge <n>` in a terminal, which runs every end-to-end test; add your other slow checks to `wf gate --full`. Push only after the owner says yes (`wf lane push <n>`).
+7. When the lane is done, a lead session does points 2 and 3 of `finish.md` on the lane's branch: the outside review and the look at the real thing. The lane has already cleared the backlog. After the owner's yes to the merge: `wf lane merge <n>` in a terminal, which runs every end-to-end test; add your other slow checks to `wf gate --full`. The push (`wf lane push <n>`) needs a yes of its own.
 
 ## 3. Rules learned the hard way
 
@@ -86,7 +86,7 @@ In session mode (`workflow.md`), the lead session calls every agent itself. In l
 | `wf/gate`, `wf/state`, `wf/status`, `wf/lane`, `wf/resume` | **not written**: you write them, to the contracts below | The gate and the lane's life cycle |
 
 **Contracts for the scripts you write.** Each `wf` command prints 15 lines or less unless it says otherwise.
-- A lane stops as one of the statuses in `workflow.md`, step 6 (`done`, `stalled`, `blocked`, `gate red`, `not built`), or as `died` or `sync conflicts`. The end of the whole lane is noted as `lane done`.
+- A lane stops as one of the statuses in `SKILL.md`, step 6 (`done`, `stalled`, `blocked`, `gate red`, `not built`), or as `died` or `sync conflicts`. The end of the whole lane is noted as `lane done`.
 - The **target branch** is the branch a lane starts from and merges back into: the main branch, unless the owner names another.
 - `lane-<n>` stands for the end of the lane: its notes and files go to `work/lane-<n>/`.
 

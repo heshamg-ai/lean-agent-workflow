@@ -4,7 +4,7 @@ This is one real session on a tiny command-line program that splits a bill. The 
 
 ## The task
 
-The *New task* prompt from [prompts.md](../prompts.md), ending in:
+The task as it was typed (today, `/lean` and the same words):
 
 ```text
 My task:
@@ -25,13 +25,13 @@ Out of scope: tips, other currencies.
 | [names-a/handoff.md](work/names/names-a/handoff.md) | developer | where the work stands |
 | [names-a/R1.md](work/names/names-a/R1.md) | reviewer | round 1: a line break inside a name was accepted |
 | [names-a/R1-response.md](work/names/names-a/R1-response.md) | fixer | what it fixed, and what it left |
-| [names-a/R2.md](work/names/names-a/R2.md) | verifier | the fix is real (step 7, point 1) |
+| [names-a/R2.md](work/names/names-a/R2.md) | verifier | the fix is real |
 | [outside-review.md](work/names/outside-review.md) | reviewer, then verifier | the whole feature with fresh eyes: 2 low defects; the verifier confirmed one, and half of the other |
 | [names-out/](work/names/names-out/brief.md) | lead, fixer, then verifier | the last package, which fixes those two |
 | [work/names/status.md](work/names/status.md), [names-a/status.md](work/names/names-a/status.md) | lead | each finished step |
 | [decisions.md](decisions.md) | lead | the owner's decisions, and the lead's own, marked *provisional* |
 
-Two small things differ from the text of today: the check of `names-a`'s fix would now be in `names-out/`, and `names-out/response.md` would be called `outside-review-response.md`.
+A few things differ from the text of today. A low like the one in `names-a` would now wait for `names-out/`, with its fix and its check. `names-out/response.md` would be called `fix-1-response.md`. The *Checked* table now has a column for the severity. `work/names/status.md` would go on to 7.6, each line with its commit, and the last question below would first stand there. And only the choices the owner must confirm are marked *provisional* now, not every choice of the lead. The report would now begin with them.
 
 ## The report
 

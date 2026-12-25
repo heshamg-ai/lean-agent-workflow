@@ -16,7 +16,7 @@ const HANDOFF_CALLS = num(lane.handoffCalls) ?? 100
 
 // Models: aliases or full model IDs; a per-call model outranks the role file. abArm (a model) tries a cheaper
 // developer and fixer on S and M packages, and a cheaper verifier in M's round 3.
-// From .claude/workflow/models.conf. "inherit" means the session's own model: then no model is passed.
+// From .claude/skills/lean/models.conf. "inherit" means the session's own model: then no model is passed.
 const own = m => m === 'inherit' ? undefined : m
 const STRONG = own('@STRONG@'), LIGHT = own('@LIGHT@')
 const MODEL = { developer: STRONG, reviewer: STRONG, verifier: STRONG, fixer: STRONG, runner: LIGHT }
@@ -138,7 +138,7 @@ const reviewPrompt = (pkg, round, from, head, last, dev) =>
   (round === 1 && confirmIn.length ? ` Lows to confirm, fixed or disputed: ${list(confirmIn)}.` : '') +
   (last ? ` Previous review: ${last.review.reviewFile}. Response: ${last.response}. Fix delta: ${range(last.from, head)}.` : '')
 const verifyPrompt = (pkg, round, last, head) =>
-  `verify package ${pkg.id}, round ${round}. Package folder: ${dirOf(pkg)}. Previous review: ${last.review.reviewFile}. ` +
+  `verify package ${pkg.id}, round ${round}. Brief: ${pkg.brief}. Package folder: ${dirOf(pkg)}. Previous review: ${last.review.reviewFile}. ` +
   `Response: ${last.response}. Fix delta: ${range(last.from, head)}.` + repo
 const repeats = h => Object.entries(h).filter(([, v]) => v.length > 1)
   .map(([id, v]) => `${id}: ${v.filter(e => e.response).map(e => `${e.review} -> ${e.response} @ ${e.commit}`).join(', ')}`).join('; ')
@@ -231,8 +231,9 @@ for (const pkg of lane.packages) {               // `wf resume` drops finished p
 
   let last = null, counts = [], history = {}, flats = 0
   for (let round = 1; ; round++) {
-    const role = round <= 2 ? 'reviewer' : 'verifier'                        // rounds 1 and 2: full scope
-    const r = round <= 2
+    const full = round === 1 || (round === 2 && (pkg.tier === 'L' || counts[0] >= 6))   // round 2: the whole package again for tier L, and after a big round 1
+    const role = full ? 'reviewer' : 'verifier'
+    const r = full
       ? await call(pkg, role, reviewPrompt(pkg, round, laneHead, head, last, dev) + tag(pkg, 'review', round), REVIEW, round)
       : await call(pkg, role, verifyPrompt(pkg, round, last, head) + tag(pkg, 'review', round), REVIEW, round)
     if (cutOff(r)) return stop(pkg, 'stalled', `${role} cut off by maxTurns`)            // a rerun would hit it again

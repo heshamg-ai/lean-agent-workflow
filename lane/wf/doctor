@@ -17,7 +17,7 @@ for r in developer reviewer verifier fixer runner; do
 done
 
 for s in gate state status lane resume; do
-  [ -f "wf/$s" ] || stop "no wf/$s: you write it yourself (.claude/workflow/lane-mode.md, section 4)"
+  [ -f "wf/$s" ] || stop "no wf/$s: you write it yourself (.claude/skills/lean/lane-mode.md, section 4)"
 done
 command -v wf >/dev/null || stop "wf isn't on your PATH: copy wf/wf-command there as wf, and make it executable"
 

@@ -1,0 +1,8 @@
+{
+  "name": "splitbill",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "bin": { "splitbill": "src/cli.js" },
+  "scripts": { "test": "node --test", "check": "node --check src/cli.js && node --check src/split.js" }
+}

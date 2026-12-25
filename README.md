@@ -14,6 +14,20 @@ It grew out of a real project, a server and two mobile apps, and it holds what w
 
 It works with any programming language.
 
+## Try the idea first
+
+Nothing to install, and it changes nothing. On a branch with finished work, open Claude Code and paste:
+
+```text
+Review my branch, and change nothing: no edits, no commits, no push. First call a fresh agent. Give it only
+the difference from main and what the change should do, and let it report every real problem it finds: where
+it is, what goes wrong, and how to see it. Then call a second agent that tries to prove each one wrong.
+Show me in plain words only what is left, the worst first.
+What the change should do: <one or two lines>
+```
+
+If it finds something you had missed, the rest of this page is worth your time.
+
 ## Start in 3 steps
 
 **1. Get it, and add it to your project.** Clone it next to your project, not inside it.
@@ -32,32 +46,29 @@ git clone https://github.com/heshamg-ai/lean-agent-workflow.git
 powershell -ExecutionPolicy Bypass -File lean-agent-workflow\setup.ps1 "C:\path\to\your\project"
 ```
 
-It adds about 20 small text files, and one line in `.gitignore`. It commits nothing, and changes no other file of yours. For a project in several repos, see *Several repos in one folder* in [setup.md](workflow/setup.md).
+It adds about 20 small text files, and one line in `.gitignore`. It commits nothing, and changes no other file of yours. For a project in several repos, see *Several repos in one folder* in [setup.md](skills/lean/setup.md).
 
-**2. Let Claude fit it to your project.** Open a new Claude Code session there (`claude --permission-mode acceptEdits`). If it asks whether you trust the folder, say yes: some of the project's settings count only in a trusted folder. Then paste:
-
-```text
-Set up the Lean Agent Workflow in this project. Read .claude/workflow/setup.md and follow it: find this
-project's commands and checks, show me what you will write in .claude/workflow.config.md and in the
-settings, and wait for my OK. Don't push anything.
-```
+**2. Let Claude fit it to your project.** Open a new Claude Code session there (`claude --permission-mode acceptEdits`). If it asks whether you trust the folder, say yes: some of the project's settings count only in a trusted folder. Then type `/lean setup`. Claude finds your project's commands and checks, shows you what it will write, and waits for your OK.
 
 Say yes when Claude Code asks to write in `.claude/`. At the end, commit the new files to your main branch.
 
-**3. Give it a task.** Start a new session with your strongest model, for example `claude --model claude-opus-5-6 --effort high --permission-mode acceptEdits`: the agents that build and fix use the model of this session. Paste this, and fill in the last part:
+**3. Give it a task.** Start a new session with your strongest model, for example `claude --model claude-opus-5-6 --permission-mode acceptEdits`: the agents that build, fix and check the fixes use the model of this session. Type `/lean` and what you want, in your own words:
 
 ```text
-Use the Lean Agent Workflow for this task. Read .claude/workflow/workflow.md first, the whole file.
-You are the lead: write the briefs, then call the agents in the loop until the feature is built, tested,
-reviewed and documented. If work/ already has this feature, continue it instead of starting over.
-Ask me only questions that change what gets built, and don't merge or push without my OK.
-
-My task:
-<What to build or fix, for whom, and why. Add links to designs or tickets, the rules you already know,
-and anything that is out of scope.>
+/lean Customers can export their orders as a PDF, for their monthly accounts. In English and Arabic.
+The design is in docs/export.png. Not in this task: the admin panel.
 ```
 
-The other prompts (continue, only a review) are in [prompts.md](prompts.md). In [example/](example/README.md) you can read one real run from the task to the report.
+Say who it is for and why, how you will judge it (what you will try first, what must not change), the rules you already know, and what is out of scope. Good first tasks: a bug you have been putting off, a small feature on one screen, or tests for a file that has none.
+
+| Type | When |
+|---|---|
+| `/lean setup` | once per project |
+| `/lean <what to build or fix>` | a new task |
+| `/lean continue <feature>` | after a session ended, or when Claude stopped at a usage limit and didn't go on by itself |
+| `/lean review main..my-branch` | only an outside review of work that is already built. Add a line about what it should do |
+
+In [example/](example/README.md) you can read one real run from the task to the report.
 
 ## What happens then
 
@@ -77,7 +88,15 @@ you: the task
 | lean-fixer | fixes each problem at its cause, with a test | yes |
 | lean-verifier | checks that the fixes are real | no |
 
-Working notes stay in `work/`, outside git. If a session ends in the middle, the *continue* prompt picks it up at the first unfinished step.
+Working notes stay in `work/`, outside git.
+
+## While it works
+
+- **See how far it is.** Open `work/<feature>/plan.md`, or type `/btw how far are you?` in the terminal. Claude answers at once and goes on working, and the question doesn't fill its memory.
+- **Stop it.** `Esc` stops Claude, but not the agents it has already started. `Ctrl+X Ctrl+K`, pressed twice, stops those too. What is committed stays.
+- **Come back later**, or after a crash. Start Claude Code in the same folder and type `/lean continue <feature>`. It goes on at the first unfinished step, and asks again what was still open.
+- **Start over.** Ask Claude to delete the feature's branch and its folder in `work/`. `/rewind` isn't enough: it doesn't bring back most files that a helper changed.
+- **At a usage limit, leave it alone.** In a terminal, on a Claude plan, it waits for the reset and goes on by itself, up to three times in a row; a new message ends the wait and starts the count again. With Remote Control on, or when the reset is more than a day away, it doesn't: somebody must type `/rate-limit-options` at the computer and pick *Wait here, then continue automatically*. So switch Remote Control off for a night without you: type `/remote-control` again. Keep the computer awake (the setup tells you how), and after a long sleep press Enter.
 
 ## The rules it keeps
 
@@ -93,31 +112,37 @@ For the usual forms of pushing, merging, deleting a branch and opening a pull re
 
 ## When not to use it
 
-A typo or a one-line change doesn't need five agents: just ask Claude Code. The workflow uses more of your plan than a plain chat, and pays it back on work where a mistake is expensive. Without any tests in the project, start by asking for some.
+A typo or a one-line change doesn't need five agents: just ask Claude Code. Commit it, and before you push it type `/code-review medium --max-findings all` (the project's rules ask Claude for the same): a fresh agent reads the change, because small fixes break things too. The workflow uses more of your plan than a plain chat, and pays it back on work where a mistake is expensive. Without any tests in the project, start by asking for some.
 
 ## Good to know
 
-- **Models.** Two model names are used, a strong one and a light one. To change them, edit `.claude/workflow/models.conf` in your project and run the setup again with `--update`. If your plan doesn't have one of them, write `inherit` for it: then the agent uses the model of your own session.
-- **Update.** `git pull` in the folder you cloned, then `bash setup.sh <project> --update` (on Windows, `setup.ps1` with the same options). It brings the workflow's own files up to date. A file you changed stays as you left it (only a model name from `models.conf` is brought up to date in it), and is listed for you; to take the new version, delete yours and run it again. Your config, settings and decisions are never touched.
-- **Write guard.** `--guard` adds a hook that stops the reviewer and the verifier from writing outside `work/` with the edit tools. It doesn't cover shell commands, and it works only in a folder you trust in Claude Code. To take it off, delete `.claude/hooks/only-work-dir.sh` and its line in `.claude/workflow/installed.txt`, then run the setup with `--update`.
-- **Lane mode** (`--lane`, experimental): packages that run unattended from a script. It has not done a live run yet, and some of its scripts are only described. See [lane-mode.md](workflow/lane-mode.md).
-- **Remove it.** `.claude/workflow/installed.txt` lists every file the setup wrote (its two `#model:` lines are only notes). Delete those files (keep `docs/decisions.md` and `.claude/settings.json` if you use them), then `.claude/workflow/`, `work/`, and the line `/work/` in `.gitignore`.
+- **Where does my code go?** To Anthropic, as in any Claude Code session. The workflow itself sends nothing anywhere. On a Pro, Max or Ultra plan, a setting decides whether your data may be used to train models: check it in your [privacy settings](https://claude.ai/settings/data-privacy-controls). With a Team or Enterprise plan or an API key it isn't used for training, unless your organization agreed to that. More about it: [data usage](https://code.claude.com/docs/en/data-usage).
+- **Can it use up my plan while I sleep?** A big task can: type `/usage` before and after your first one. But it starts nothing by itself: there is no server and no timer. It works only on the task you gave it, and it counts its tries: after 2 at a red test run, 2 to 5 review rounds or 8 developer sessions for one package, it stops and asks you. An open session can go on by itself after a usage limit resets (see *At a usage limit* above). Close it and its agents stop, unless you choose *Move to background and exit*. With an API key, set a spend limit in the Claude Console first.
+- **When it missed something,** don't only ask for the fix. Ask where it could have been caught (the brief, the tests, the review, or looking at the real thing), and for one change so that it can't happen again: a test, a check in `.claude/workflow.config.md`, or one line in your `REVIEW.md` or `CLAUDE.md`.
+- **When you leave it alone for some hours,** start the session with `--permission-mode auto`: in `acceptEdits` it waits at the first command that your allow rules don't name. Then type this after your OK to the plan, as one line: `/goal work/<feature>/ is finished: step 7 of the lean workflow is done, and your last message shows the report. Or you stopped for a reason that its section 4 or 5 names, and your last message says which one and what you need from me.` Claude Code then checks after every turn whether that is true, and goes on when it isn't. After such a stop, answer, and type the line again.
+- **`/ship`.** After your final yes you can type `/ship` yourself. Claude Code then pushes the branch, opens the pull request, reviews it once more, and watches it for up to 7 days; it is told not to merge. Commit first and look at `git status`: in a private repository it can commit everything that is there. Typing it is your yes for that first push. Later fixes still ask you if your rules say so, and each one runs your CI again.
+- **Models.** Two model names are used, a strong one and a light one. To change them, edit `.claude/skills/lean/models.conf` in your project and run the setup again with `--update`. If your plan doesn't have one of them, write `inherit` for it: then the agent uses the model of your own session.
+- **Update.** `git pull` in the folder you cloned, then `bash setup.sh <project> --update` (on Windows, `setup.ps1` with the same options). It brings the workflow's own files up to date. A file you changed stays as you left it (only a model name from `models.conf` is brought up to date in it), and is listed for you; to take the new version, delete yours and run it again. Your config, settings and decisions are never touched. **From a version before the skill:** run the setup once more. It puts the documents in `.claude/skills/lean/`, takes your `models.conf` along, and names what you can delete: the old folder `.claude/workflow/`. From then on, type `/lean` instead of pasting a prompt.
+- **Write guard.** `--guard` adds a hook that stops the reviewer and the verifier from writing outside `work/` with the edit tools. It doesn't cover shell commands, and it works only in a folder you trust in Claude Code. To take it off, delete `.claude/hooks/only-work-dir.sh` and its line in `.claude/skills/lean/installed.txt`, then run the setup with `--update`.
+- **Lane mode** (`--lane`, experimental): packages that run unattended from a script. It has not done a live run yet, and some of its scripts are only described. See [lane-mode.md](skills/lean/lane-mode.md).
+- **Remove it.** `.claude/skills/lean/installed.txt` lists every file the setup wrote (its two `#model:` lines are only notes). Delete those files (keep `docs/decisions.md` and `.claude/settings.json` if you use them), then `.claude/skills/lean/`, `work/`, and the line `/work/` in `.gitignore`.
 
 ## What is in here
 
 | Path | What |
 |---|---|
-| [`workflow/workflow.md`](workflow/workflow.md) | the workflow itself, the file Claude follows |
-| [`workflow/setup.md`](workflow/setup.md) | how Claude fits it to a project |
-| [`workflow/lessons.md`](workflow/lessons.md) | what cost us time, and the habit that prevents it |
-| [`workflow/numbers.md`](workflow/numbers.md) | where the limits come from |
-| [`workflow/rules.md`](workflow/rules.md) | the rules for every session. In your project they are in `.claude/rules/`, where Claude Code finds them by itself |
+| [`skills/lean/SKILL.md`](skills/lean/SKILL.md) | the workflow itself, the file Claude follows |
+| [`skills/lean/finish.md`](skills/lean/finish.md) | how a feature is finished: the outside review, the look at the real thing, the report |
+| [`skills/lean/setup.md`](skills/lean/setup.md) | how Claude fits it to a project |
+| [`skills/lean/lessons.md`](skills/lean/lessons.md) | what cost us time, and the habit that prevents it |
+| [`skills/lean/numbers.md`](skills/lean/numbers.md) | where the limits come from |
+| [`templates/rules.md`](templates/rules.md) | the rules for every session. In your project they are in `.claude/rules/`, where Claude Code finds them by itself |
 | [`templates/`](templates) | the agents, the config and the settings that go into your project |
-| [`models.conf`](models.conf), [`prompts.md`](prompts.md) | the model names, and the prompts to paste |
+| [`models.conf`](models.conf) | the model names |
 | [`lane/`](lane) | the files of lane mode |
 | [`example/`](example) | one real run, small enough to read |
 | [`setup.sh`](setup.sh), [`setup.ps1`](setup.ps1) | put it into a project |
-| [`test/`](test) | checks of the setup script (`bash test/setup.test.sh`) and the lane script (`node --test test/lane.test.mjs`) |
+| [`test/`](test) | checks of the setup script (`bash test/setup.test.sh`) and the lane script and the skill's length (`node --test test/lane.test.mjs test/skill.test.mjs`), and one trial run of the whole workflow ([`test/trial.md`](test/trial.md)) |
 
 ## Licence
 

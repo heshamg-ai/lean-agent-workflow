@@ -5,10 +5,10 @@
 #
 #   --update  bring the workflow's files up to date (a new version here, or a change in the project's models.conf)
 #   --guard   add a hook that stops the reviewer and the verifier from writing outside work/ with the edit tools
-#   --lane    also copy the files of lane mode (experimental, see workflow/lane-mode.md)
+#   --lane    also copy the files of lane mode (experimental, see skills/lean/lane-mode.md)
 #
 # It adds files, and one line to .gitignore. It never replaces a file of yours, nor one of its own that you changed.
-# It remembers what it wrote in .claude/workflow/installed.txt. Works with bash 3.2 (macOS), Linux and Git Bash.
+# It remembers what it wrote in .claude/skills/lean/installed.txt. Works with bash 3.2 (macOS), Linux and Git Bash.
 # On Windows: setup.ps1.
 set -eu
 unset CDPATH
@@ -35,8 +35,9 @@ cd "$target"
 target=$(pwd)
 if [ "$target" -ef "$here" ]; then echo "Give your own project's folder, not this one." >&2; exit 2; fi
 
-wf=.claude/workflow
+wf=.claude/skills/lean
 list=$wf/installed.txt
+before=.claude/workflow                          # where the first versions had their documents
 rules=.claude/rules/lean-agent-workflow.md      # Claude Code gives this folder's files to every session and agent
 hook=.claude/hooks/only-work-dir.sh
 
@@ -44,7 +45,8 @@ nl='
 '
 # The list has one line per file: the sum of what this script wrote, and the path. Two lines have "#model:" before the
 # path instead: the model name last written into that role.
-have=''; if [ -f "$list" ]; then have=$(tr -d '\r' < "$list")$nl; fi
+have=''; if [ -f "$list" ]; then have=$(tr -d '\r' < "$list")$nl
+elif [ -f "$before/installed.txt" ]; then have=$(tr -d '\r' < "$before/installed.txt")$nl; update=1; fi     # a move is a whole update
 recorded() { local r=${have%%" $1$nl"*}; if [ "$r" != "$have" ]; then printf '%s' "${r##*"$nl"}"; fi; }
 sum() { LC_ALL=C tr -d '\r' | cksum | { read -r a b _; echo "$a-$b"; }; }     # the same with Windows line ends
 sum_of() { if [ -f "$1" ]; then sum < "$1"; fi; }
@@ -69,7 +71,7 @@ elif [ -n "$(git rev-parse --show-prefix)" ]; then
   stop "This is a folder inside a repo. Run this on the repo's top folder: $said"
 fi
 
-folders='. .claude .claude/agents .claude/rules .claude/workflow docs work'
+folders='. .claude .claude/agents .claude/rules .claude/skills .claude/skills/lean docs work'
 [ "$guard" = 0 ] || folders="$folders .claude/hooks"
 [ "$lane" = 0 ] || folders="$folders .claude/workflows wf"
 for d in $folders; do
@@ -98,7 +100,7 @@ read_models() {
     esac
   done
 }
-for models in "$here/models.conf" "$wf/models.conf"; do if [ -f "$models" ]; then read_models; fi; done
+for models in "$here/models.conf" "$before/models.conf" "$wf/models.conf"; do if [ -f "$models" ]; then read_models; fi; done
 
 # ---- Writing. Each file is made in $tmp first, and moved into place only when it is whole. ----
 
@@ -186,11 +188,14 @@ put() {
 
 mkdir -p "$wf" work
 
+if [ ! -e "$wf/models.conf" ] && [ -f "$before/models.conf" ] && ! is_mine "$before/models.conf"; then
+  write "$wf/models.conf" cat "$before/models.conf"; note_added "$wf/models.conf (yours, from $before/)"
+fi
 put "$here/models.conf" "$wf/models.conf"
 models=$wf/models.conf
 read_models
-put "$here/workflow/rules.md" "$rules"
-for f in "$here"/workflow/*.md; do [ "$f" = "$here/workflow/rules.md" ] || put "$f" "$wf/$(basename "$f")"; done
+put "$here/templates/rules.md" "$rules"
+for f in "$here"/skills/lean/*.md; do put "$f" "$wf/$(basename "$f")"; done
 put "$here/templates/settings.json" "$wf/settings.example.json"
 if [ "$guard" = 1 ]; then
   put "$here/templates/hooks/only-work-dir.sh" "$hook"
@@ -263,7 +268,7 @@ if git check-ignore -q "$rules"; then
   echo "another copy of the project won't have them. To share them, take .claude/ out of the ignore rules."
 fi
 if [ "$settings" = kept ] && ! grep -q 'git push' .claude/settings.json; then
-  echo; echo "Your .claude/settings.json was kept. The setup prompt will offer you the lines to add."
+  echo; echo "Your .claude/settings.json was kept. /lean setup will offer you the lines to add."
 fi
 if ! grep -q '^Status: not filled in' .claude/workflow.config.md 2>/dev/null; then    # it was set up before
   if [ -n "$added" ]; then echo; echo "Done. Start a new Claude Code session, so it reads the new files."; fi
@@ -274,9 +279,5 @@ cat <<'NEXT'
 Nothing was committed. Next:
 1. Start a new Claude Code session in the project:  claude --permission-mode acceptEdits
    If it asks whether you trust the folder, say yes: some of the project's settings count only in a trusted folder.
-2. Paste this:
-
-Set up the Lean Agent Workflow in this project. Read .claude/workflow/setup.md and follow it: find this
-project's commands and checks, show me what you will write in .claude/workflow.config.md and in the
-settings, and wait for my OK. Don't push anything.
+2. Type:  /lean setup
 NEXT
