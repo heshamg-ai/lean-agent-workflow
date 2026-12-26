@@ -2,7 +2,8 @@
 Status: not filled in
 
 ## Repos
-<the repos, in a fixed order, for example: api, web. With one repo, just its name. Base commits and heads always list one commit per repo, in this order.>
+<the repos, in a fixed order, for example: api, web. With one repo, just its name. Base commits and heads always list one commit per repo, in this order. With several repos, the folder that holds them comes last, as `.`>
+With several repos, every git command takes `git -C <repo>`: a plain `git status` in this folder shows none of their changes.
 
 ## Commands
 Run them from the folder Claude Code is started in, in bash (on Windows, Git Bash): the agents have only the Bash tool. With several repos, name the folder in each one: `(cd api && npm test)`. Write "none" if the project has no such step.

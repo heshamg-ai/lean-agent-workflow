@@ -63,12 +63,16 @@ if [ "$target" -ef "${HOME:-/}" ]; then
 elif ! said=$(LC_ALL=C git rev-parse --show-toplevel 2>&1); then
   case "$said" in
     *"not a git repository"*) stop "Not a git repo: $target" \
-      "The workflow needs git. Run 'git init' there and commit once, then run this again." \
+      "The workflow needs git. Run 'git init' there and commit your project once, then run this again. Before that commit," \
+      "look at 'git status': no file with secrets, and no downloaded packages." \
       "Does this folder hold several repos? Then do the same, with the names of those folders in its .gitignore." ;;
     *) stop "git can't read this folder. It says:" "$said" ;;
   esac
 elif [ -n "$(git rev-parse --show-prefix)" ]; then
   stop "This is a folder inside a repo. Run this on the repo's top folder: $said"
+elif ! git rev-parse -q --verify HEAD > /dev/null; then
+  stop "This repo has no commit yet, and every review compares with one. Commit your project once, then run this again." \
+    "Before that commit, look at 'git status': no file with secrets, and no downloaded packages."
 fi
 
 folders='. .claude .claude/agents .claude/rules .claude/skills .claude/skills/lean docs work'
@@ -78,7 +82,7 @@ for d in $folders; do
   if [ -d "$d" ]; then [ -w "$d" ] || stop "The folder $d can't be written to."
   elif [ -e "$d" ] || [ -L "$d" ]; then stop "There is a file or a broken link named $d here, and the workflow needs a folder with that name."; fi
 done
-if [ ! -f "$list" ] && [ ! -f "$rules" ]; then
+if [ ! -f "$list" ] && [ ! -f "$before/installed.txt" ] && [ ! -f "$rules" ]; then
   mine=''
   for d in *; do case "$d" in [Ww][Oo][Rr][Kk]) mine=$(ls -A "$d" | head -n 1) ;; esac; done
   [ -n "$mine" ] || mine=$(git ls-files ':(icase)work' | head -n 1)
@@ -197,6 +201,7 @@ read_models
 put "$here/templates/rules.md" "$rules"
 for f in "$here"/skills/lean/*.md; do put "$f" "$wf/$(basename "$f")"; done
 put "$here/templates/settings.json" "$wf/settings.example.json"
+put "$here/templates/workflow.config.md" "$wf/workflow.config.example.md"
 if [ "$guard" = 1 ]; then
   put "$here/templates/hooks/only-work-dir.sh" "$hook"
   put "$here/templates/hooks/gitattributes" .claude/hooks/.gitattributes
@@ -271,7 +276,10 @@ if [ "$settings" = kept ] && ! grep -q 'git push' .claude/settings.json; then
   echo; echo "Your .claude/settings.json was kept. /lean setup will offer you the lines to add."
 fi
 if ! grep -q '^Status: not filled in' .claude/workflow.config.md 2>/dev/null; then    # it was set up before
-  if [ -n "$added" ]; then echo; echo "Done. Start a new Claude Code session, so it reads the new files."; fi
+  if [ -n "$added" ]; then
+    echo; echo "Done. Commit these files to your main branch before the next task. Start a new Claude Code session, so it reads them."
+    [ "$update" = 0 ] || echo "Your config and settings weren't changed. Ask Claude to compare them with the example files in $wf/."
+  fi
   exit 0
 fi
 cat <<'NEXT'

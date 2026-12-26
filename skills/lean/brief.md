@@ -8,7 +8,7 @@ Tier: S | M | L · Base commit: <hash> · Feature: <feature>
 - <dated answers that change what gets built; they're also in the decision log>
 
 ## Designs and specs
-- <the designs, specs or tickets this package must match, or "none". For a page behind a sign-in or a connector: the files in work/<feature>/specs/ that hold its text and pictures>
+- <the designs, specs or tickets this package must match, or "none". The agents can't open a page behind a sign-in or a connector (Figma, Jira): open it yourself, save its text and pictures in work/<feature>/specs/, and name those files here>
 - <the parts of the project's own notes this package needs: the file and the heading, or the word to search for; or "none">
 
 ## Acceptance checklist
@@ -22,6 +22,9 @@ Tier: S | M | L · Base commit: <hash> · Feature: <feature>
 
 ## Must always hold
 - <for money, stock, permissions or saved data: one sentence that no input and no order of steps may break, for example "the shares always add up to the bill"; or "none">
+
+## Spending
+- <"none", or: the service, the purpose, the limit for the feature, and what is left of it (the total in spending.md, taken off). The rules for a paid run are in the project's rules file>
 
 ## Tests to add
 - <a test per rule; one end-to-end test per user-visible flow>

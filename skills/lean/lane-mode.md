@@ -51,7 +51,7 @@ In session mode (`SKILL.md`), the lead session calls every agent itself. In lane
    Type the request the command prints into the same lane session. The **relaunch request** is:
    `Relaunch lane <n>: resume its last lane workflow run (resumeFromRunId) with the same script. Read work/lane-<n>/args.json again and pass its JSON object as args.`
    If the lane session was closed, start the same command line with `--resume` added, and pick the lane session. A new session can't replay the run, and a resumed session needs the flags again.
-7. When the lane is done, a lead session does points 2 and 3 of `finish.md` on the lane's branch: the outside review and the look at the real thing. The lane has already cleared the backlog. After the owner's yes to the merge: `wf lane merge <n>` in a terminal, which runs every end-to-end test; add your other slow checks to `wf gate --full`. The push (`wf lane push <n>`) needs a yes of its own.
+7. When the lane is done, a lead session does points 2 and 3 of `finish.md` on the lane's branch: the outside review and the look at the real thing. Tell every agent you call for it: "Work in lanes/<n>, and run the config's commands from there." The lane has already cleared the backlog. Then points 5 and 6: the report comes before the yes. After the owner's yes to the merge: `wf lane merge <n>` in a terminal, which runs every end-to-end test; add your other slow checks to `wf gate --full`. The push (`wf lane push <n>`) needs a yes of its own.
 
 ## 3. Rules learned the hard way
 

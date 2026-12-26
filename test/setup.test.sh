@@ -7,7 +7,7 @@ box=$(mktemp -d "${TMPDIR:-/tmp}/lean-workflow-test.XXXXXX")
 trap 'rm -rf "${box:?}"' EXIT
 fails=0 n=0
 ok() { n=$((n + 1)); if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
-repo() { p="$box/$1"; mkdir -p "$p"; git -C "$p" init -q; git -C "$p" config core.autocrlf false; }     # sets p
+repo() { p="$box/$1"; mkdir -p "$p"; git -C "$p" init -q; git -C "$p" config core.autocrlf false; git -C "$p" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m start; }     # sets p
 run_from() { local src=$1; shift; bash "$src/setup.sh" "$@" > "$box/out" 2>&1; code=$?; }
 run() { run_from "$here" "$@"; }
 said() { grep -qF -- "$1" "$box/out"; }
@@ -25,7 +25,7 @@ echo '# a new line' >> "$new/templates/hooks/only-work-dir.sh"; mv "$new/skills/
 # 1. An empty repo, with a space in its path
 repo 'a b'; run "$p"
 ok 'fresh: exit 0, and it says what to do next' '[ $code = 0 ] && said "Type:  /lean setup"'
-for f in .claude/skills/lean/{SKILL,finish,setup,brief,formats,lane-mode,numbers,lessons}.md .claude/skills/lean/{models.conf,settings.example.json,installed.txt} $rules \
+for f in .claude/skills/lean/{SKILL,finish,setup,brief,formats,lane-mode,numbers,lessons}.md .claude/skills/lean/{models.conf,settings.example.json,workflow.config.example.md,installed.txt} $rules \
          .claude/agents/lean-{developer,reviewer,verifier,fixer,runner}.md .claude/workflow.config.md .claude/settings.json docs/decisions.md; do
   ok "fresh: $f" '[ -s "$p/$f" ]'
 done
@@ -35,6 +35,9 @@ ok 'fresh: the reviewer names the strong model' 'grep -q "^model: $strong$" "$p/
 ok 'fresh: no CLAUDE.md, no lane files, no hook, nothing left over' '[ "$(cd "$p" && ls -A . .claude .claude/skills/lean | grep -c "CLAUDE\|^wf$\|workflows\|hooks\|tmp")" = 0 ]'
 ok 'fresh: a push asks the owner' 'grep -q "\"Bash(git push \*)\"" "$p/.claude/settings.json"'
 ok 'fresh: installed.txt names files that are there, and nothing else' '[ "$(cd "$p" && sed "s/^[^ ]* //; /^#model:/d" .claude/skills/lean/installed.txt | while IFS= read -r f; do [ -f "$f" ] || echo "$f"; done)" = "" ]'
+
+p="$box/nocommit"; mkdir "$p"; git -C "$p" init -q; run "$p"
+ok 'a repo without a commit is refused, and nothing is written' '[ $code = 1 ] && said "has no commit yet" && [ "$(ls -A "$p")" = .git ]'; p="$box/a b"
 
 # 2. Running it again, and updating with nothing new, change nothing
 before=$(sum "$p"); run "$p"
@@ -155,7 +158,7 @@ rm "$p/.claude/workflows/lane.js"; run_from "$new" "$p" --update
 ok 'lane: an update without --lane brings the new model, and keeps your config.sh' 'grep -qF "new-strong[1m]" "$p/.claude/workflows/lane.js" && grep -q "^# mine$" "$p/wf/config.sh"'
 mkdir -p "$box/ws"; git -C "$box" init -q ws/api; git -C "$box" init -q ws/web; run "$box/ws" --lane
 ok 'several repos in one folder: refused, and it says what to do' '[ $code = 1 ] && [ ! -e "$box/ws/.claude" ] && said "several repos"'
-git -C "$box/ws" init -q; printf 'api/\nweb/\n' > "$box/ws/.gitignore"; run "$box/ws" --lane
+git -C "$box/ws" init -q; printf 'api/\nweb/\n' > "$box/ws/.gitignore"; git -C "$box/ws" add .gitignore; git -C "$box/ws" -c user.name=t -c user.email=t@example.com commit -qm start; run "$box/ws" --lane
 ok 'several repos in one folder: works once that folder is a repo' '[ $code = 0 ] && [ -s "$box/ws/.claude/workflows/lane.js" ] && [ "$(git -C "$box/ws" status --short | grep -c "api\|web")" = 0 ]'
 
 # 7. It stops before the first change
@@ -226,5 +229,9 @@ ok 'an old install moves: your models.conf comes along' 'grep -q "^STRONG=own-st
 ok 'an old install moves: a role you changed stays, and is named' 'grep -q "^mine$" "$p/.claude/agents/lean-fixer.md" && under "Changed by you" | grep -q lean-fixer.md'
 ok 'an old install moves: the old documents are named, not deleted' 'under "No longer part" | grep -q "workflow/workflow.md" && [ -s "$p/.claude/workflow/workflow.md" ]'
 before=$(sum "$p"); run_from "$new" "$p" --update; ok 'an old install moves: the second run changes nothing' '[ "$before" = "$(sum "$p")" ]'
+repo moved2; mkdir -p "$p/.claude/workflow" "$p/work/feature"; echo x > "$p/work/feature/plan.md"; echo '1-1 .claude/workflow/workflow.md' > "$p/.claude/workflow/installed.txt"; run "$p"
+ok 'an old install without a rules file, but with a used work/, moves too' '[ $code = 0 ] && [ -s "$p/$rules" ] && [ -s "$p/work/feature/plan.md" ]'
+repo later; run "$p"; sed '/^Status: not filled in/d' "$p/.claude/workflow.config.md" > "$box/t"; cat "$box/t" > "$p/.claude/workflow.config.md"; run_from "$new" "$p" --update
+ok 'after an update: it says to commit, and that the config was not changed' 'said "Commit these files to your main branch" && said "config and settings weren" && [ "$(cat "$box/t")" = "$(cat "$p/.claude/workflow.config.md")" ]'
 
 echo; echo "$((n - fails)) of $n passed"; [ "$fails" = 0 ]
